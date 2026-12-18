@@ -69,7 +69,7 @@ pkg = {
                 "y": {"grid": True, "label": "Admitted, transferred or discharged within 4 hours (%)", "domain": [40, 100]},
                 "marks": [
                     {"type": "ruleY", "staticData": [{"y": 95}], "y": "y", "stroke": "#9ca3af", "strokeDasharray": "4,3"},
-                    {"type": "text", "staticData": [{"month": "2011-01-01", "y": 95, "label": "95% standard"}],
+                    {"type": "text", "staticData": [{"month": "2017-01-01", "y": 95, "label": "95% standard"}],
                      "x": "month", "y": "y", "text": "label", "dy": -8, "textAnchor": "start"},
                     {"type": "line", "x": "month", "y": "pct_within_4h", "stroke": "#9ca3af"},
                     {"type": "line", "x": "month", "y": "pct_within_4h_type1", "stroke": "#111827"},

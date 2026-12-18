@@ -1,0 +1,47 @@
+# Finds NHS England's new Monthly A&E Time Series workbook (published on the second Thursday of each month)
+# through the website's WordPress API, rebuilds data/ae-monthly.csv and commits. Runs on the 16th (06:17 UTC).
+# The fetch fails loudly if there is not exactly one workbook link or the file is not an .xls; the build fails
+# if a column heading changes; the data gate (datasets/datapressr) blocks a shrunk or broken file. When the data
+# changed it commits to main and opens an issue for an agent to update the quoted figures.
+name: update
+on:
+  schedule:
+    - cron: "17 6 16 * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  issues: write
+concurrency:
+  group: update
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install xlrd
+        run: pip install xlrd==2.0.2
+      - name: Fetch the latest workbook
+        run: python3 scripts/fetch.py
+      - name: Build CSV
+        run: python3 scripts/build.py
+      - uses: datasets/datapressr/.github/actions/data-gate@main
+      - name: Commit to main when the data changed; flag the quoted figures for an agent
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- data/ archive/ && [ -z "$(git ls-files --others --exclude-standard archive/)" ]; then
+            echo "Data unchanged; nothing to do"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A data/ archive/
+          git commit -m "Rebuild from new NHS England A&E data"
+          git push origin HEAD:main
+          if git diff --quiet HEAD~1 -- data/; then exit 0; fi
+          git diff --stat HEAD~1 -- data/ > /tmp/stat.txt
+          gh issue create --title "nhs-ae-waiting-times refreshed on $(date -u +%F): update the quoted figures" --body "NHS England published new A&E data; the data gate passed and it is on main. For an agent (no human review needed): update README.md (lede, What stands out), the datapackage.json description and the two view titles, descriptions and end labels (scripts/package.py, then python3 scripts/package.py), and fact-check any changed headline number against data/ae-monthly.csv. Diff: $(cat /tmp/stat.txt)"
